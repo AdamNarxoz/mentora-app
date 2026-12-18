@@ -23,7 +23,17 @@ interface Backend {
 export function storageKind(): "blobs" | "sqlite" {
   const forced = process.env.MENTORA_STORAGE;
   if (forced === "blobs" || forced === "sqlite") return forced;
-  if (process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY === "true" || process.env.NETLIFY_LOCAL) {
+  const g = globalThis as { netlifyBlobsContext?: unknown; Netlify?: unknown };
+  if (
+    process.env.MENTORA_BUILT_ON_NETLIFY === "1" ||
+    process.env.NETLIFY_BLOBS_CONTEXT ||
+    g.netlifyBlobsContext ||
+    g.Netlify ||
+    process.env.NETLIFY === "true" ||
+    process.env.NETLIFY_LOCAL ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.LAMBDA_TASK_ROOT
+  ) {
     return "blobs";
   }
   return "sqlite";

@@ -3,5 +3,5 @@ node_modules
 .netlify
 .env.local
 .env.*.local
-data/
+/data/
 *.tsbuildinfo
