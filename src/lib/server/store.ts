@@ -110,9 +110,35 @@ const sqliteBackend: Backend = {
 
 /* --------------------------- Netlify Blobs --------------------------- */
 
+/** Last Blobs HTTP status/error, reported by /api/health for diagnostics. */
+export const blobsDiag: { lastStatus?: number; lastError?: string; lastHost?: string } = {};
+
+/**
+ * Next.js patches global fetch (caching, dedup). Talk to Blobs with the original fetch
+ * and a per-request timeout so a stuck call fails fast instead of timing out the function.
+ */
+const blobsFetch: typeof fetch = async (input, init) => {
+  const f = globalThis.fetch as typeof fetch & { _nextOriginalFetch?: typeof fetch };
+  const base = f._nextOriginalFetch ?? f;
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  try {
+    blobsDiag.lastHost = new URL(url).host;
+  } catch {
+    /* ignore */
+  }
+  try {
+    const res = await base(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(9000) });
+    blobsDiag.lastStatus = res.status;
+    return res;
+  } catch (e) {
+    blobsDiag.lastError = String((e as Error)?.message || e);
+    throw e;
+  }
+};
+
 async function blobStore(name: string) {
   const { getStore } = await import("@netlify/blobs");
-  return getStore({ name, consistency: "strong" });
+  return getStore({ name, consistency: "strong", fetch: blobsFetch });
 }
 
 const DATA_STORE = "mentora-v3-data";
